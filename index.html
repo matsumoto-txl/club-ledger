@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="クラブ台帳">
 <meta name="theme-color" content="#1d3557">
-<!-- APP_BUILD 0.3.7 2026-11-25 -->
+<!-- APP_BUILD 0.3.8 2026-12-05 -->
 <style>
 :root{
   --bg:#f6f7f5; --card:#fff; --fg:#1d2420; --muted:#6b736e; --line:#dfe3df;
@@ -28,7 +28,7 @@ header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
 header button{background:rgba(255,255,255,.18);color:#fff;border:0}
 main{padding:12px 16px 96px;max-width:760px;margin:0 auto}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav.tabs button{flex:1;border:0;border-radius:0;background:none;padding:12px 4px;color:var(--muted);font-weight:600}
+nav.tabs button{flex:1;border:0;border-radius:0;background:none;padding:12px 2px;color:var(--muted);font-weight:600;font-size:13px;white-space:nowrap;min-width:0}
 .lad .lrow{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px}
 .lad .lrow.new{background:var(--accent-weak)}
 .lad .lnm{flex:0 0 22%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -99,6 +99,7 @@ svg .lbl{fill:var(--fg);font-size:10px}
 <main id="app"><p class="muted">読み込み中…</p></main>
 <nav class="tabs">
   <button data-v="bag" onclick="go('bag')">バッグ</button>
+  <button data-v="cand" onclick="go('cand')">購入検討</button>
   <button data-v="ladder" onclick="go('ladder')">飛距離</button>
   <button data-v="flow" onclick="go('flow')">重量フロー</button>
   <button data-v="data" onclick="go('data')">データ</button>
@@ -109,14 +110,14 @@ svg .lbl{fill:var(--fg);font-size:10px}
 <datalist id="dl-smaker"></datalist><datalist id="dl-sseries"></datalist><datalist id="dl-gmaker"></datalist><datalist id="dl-shop"></datalist>
 <script>
 'use strict';
-const APP_VERSION='0.3.7';
-const APP_BUILD_DATE='2026-11-25';
+const APP_VERSION='0.3.8';
+const APP_BUILD_DATE='2026-12-05';
 const SCHEMA=1;
 const DBNAME='club-ledger', DBVER=1;   // ★保存先の名前と版。変えるときは明示許可制（DESIGN.md）
 
 /* ---------- 選択肢 ---------- */
 const KINDS=[['W','ドライバー'],['FW','フェアウェイウッド'],['UT','ユーティリティ'],['I','アイアン'],['WG','ウェッジ'],['PT','パター'],['他','その他']];
-const STATUS=[['bag','バッグ'],['spare','控え'],['sold','売却済'],['gone','手放した（売却以外）']];
+const STATUS=[['bag','バッグ'],['spare','控え'],['cand','購入候補'],['sold','売却済'],['gone','手放した（売却以外）']];
 const NUMS=['1W','2W','3W','4W','5W','7W','9W','11W','2U','3U','4U','5U','6U','7U','1I','2I','3I','4I','5I','6I','7I','8I','9I','PW','AW','GW','SW','LW','46°','48°','50°','52°','54°','56°','58°','60°','62°','PT'];
 const MAKERS=['Titleist','Callaway','TaylorMade','PING','Srixon','Cleveland','Mizuno','Bridgestone','Honma','Yamaha','Cobra','PXG','Majesty','XXIO','Odyssey','Scotty Cameron','Fourteen','Epon','Miura','Wilson'];
 const FLEX=['L','A','R','R2','SR','S','S+','X','TX'];
@@ -150,6 +151,10 @@ const F={
   buy:{ttl:'購入', hist:false, f:[
     {k:'date',l:'購入日',t:'date'},{k:'shop',l:'購入先',t:'text',dl:'dl-shop'},{k:'cond',l:'新品／中古',t:'sel',o:COND},
     {k:'rank',l:'中古ランク',t:'sel',o:RANK},{k:'price',l:'価格（税込）',t:'num',u:'円'},{k:'note',l:'メモ',t:'area'}]},
+  cand:{ttl:'購入検討', hist:false, f:[
+    {k:'date',l:'登録日',t:'date'},{k:'shop',l:'試打した店・売っている店',t:'text',dl:'dl-shop'},{k:'tryDate',l:'試打日',t:'date'},
+    {k:'url',l:'販売ページのURL',t:'url'},{k:'price',l:'価格（税込）',t:'num',u:'円'},{k:'cond',l:'新品／中古',t:'sel',o:COND},
+    {k:'rank',l:'中古ランク',t:'sel',o:RANK},{k:'note',l:'メモ（試打の感想・在庫・値引きなど）',t:'area'}]},
   sell:{ttl:'売却', hist:false, f:[
     {k:'date',l:'売却日',t:'date'},{k:'to',l:'売却先',t:'text',dl:'dl-shop'},{k:'price',l:'価格',t:'num',u:'円'},{k:'note',l:'メモ',t:'area'}]},
 };
@@ -221,6 +226,7 @@ function sumOf(sec,h){ if(!h) return '';
   if(sec==='play') return distTxt(h);
   if(sec==='buy') return [h.shop,h.cond,h.rank?'ランク'+h.rank:'',yen(h.price)].filter(Boolean).join(' / ');
   if(sec==='sell') return [h.to,yen(h.price)].filter(Boolean).join(' / ');
+  if(sec==='cand') return [h.shop,h.tryDate?'試打 '+h.tryDate:'',h.cond,h.rank?'ランク'+h.rank:'',yen(h.price)].filter(Boolean).join(' / ');
   return ''; }
 
 function fillDatalists(){
@@ -247,6 +253,7 @@ function render(){
   else if(ST.view==='club') app.innerHTML=viewClub();
   else if(ST.view==='flow') app.innerHTML=viewFlow();
   else if(ST.view==='ladder') app.innerHTML=viewLadder();
+  else if(ST.view==='cand') app.innerHTML=viewCand();
   else if(ST.view==='data'){ app.innerHTML=viewData(); refreshDataStats(); refreshAiStat(); }
   else if(ST.view==='trash') app.innerHTML=viewTrash();
   $('ttl').textContent=ST.view==='club'&&clubById(ST.id)?nameOf(clubById(ST.id)):'クラブ台帳';
@@ -259,8 +266,8 @@ function clubCard(c){
   const l1=[c.series,c.year?c.year+'年':''].filter(Boolean).join(' / ');
   return '<div class="card club" onclick="openClub(\''+c.id+'\')">'+th+'<div class="body"><div class="nm">'+esc(nameOf(c))+'</div>'+
     (l1?'<div class="ln">'+esc(l1)+'</div>':'')+(s?'<div class="ln">シャフト: '+esc(sumOf('shafts',s))+'</div>':'')+
-    (m?'<div class="ln">実測: '+esc(sumOf('meas',m))+'</div>':'')+(p&&p.dist!=null?'<div class="ln">想定 '+distTxt(p)+'</div>':'')+'</div>'+
-    ((c.status!=='sold'&&c.status!=='gone')?'<label class="bagchk" onclick="event.stopPropagation()"><input type="checkbox"'+(c.status==='bag'?' checked':'')+' onchange="toggleBag(\''+c.id+'\',this.checked)" aria-label="バッグに入れる">バッグ</label>':'')+'</div>';
+    (m?'<div class="ln">実測: '+esc(sumOf('meas',m))+'</div>':'')+(p&&p.dist!=null?'<div class="ln">想定 '+distTxt(p)+'</div>':'')+(c.status==='cand'?candLine(c):'')+'</div>'+
+    ((c.status!=='sold'&&c.status!=='gone'&&c.status!=='cand')?'<label class="bagchk" onclick="event.stopPropagation()"><input type="checkbox"'+(c.status==='bag'?' checked':'')+' onchange="toggleBag(\''+c.id+'\',this.checked)" aria-label="バッグに入れる">バッグ</label>':'')+'</div>';
 }
 function viewBag(){
   const L=sortClubs(liveClubs()); const nBag=L.filter(c=>c.status==='bag').length;
@@ -270,7 +277,7 @@ function viewBag(){
   const odd=L.filter(c=>!STATUS.some(x=>x[0]===c.status));
   if(odd.length) h+='<h2>状態が未設定（'+odd.length+'）</h2><p class="xs muted" style="margin:-4px 0 8px">「バッグ」にチェックを付けるか、クラブを開いて状態を選んでください。</p>'+odd.map(clubCard).join('');
   STATUS.forEach(([k,lab])=>{ const a=L.filter(c=>c.status===k); if(!a.length) return;
-    const body=a.map(clubCard).join('');
+    const body=(k==='cand'?'<div class="xs muted" style="margin:4px 0 6px;cursor:pointer" onclick="go(\'cand\')">価格・店・URL を並べて比べるには「購入検討」の画面へ ›</div>':'')+a.map(clubCard).join('');
     h+= (k==='bag'||k==='spare') ? '<h2>'+lab+'（'+a.length+'）</h2>'+body : '<details><summary>'+lab+'（'+a.length+'）</summary>'+body+'</details>'; });
   return h;
 }
@@ -293,6 +300,7 @@ function fld(f,val,attr){ attr=attr||''; const lab='<span>'+esc(f.l)+(f.u?'（'+
   else if(f.t==='sel') inp='<select name="'+f.k+'" '+attr+'>'+optHtml(f.o,val,f.req)+'</select>';
   else if(f.t==='area'){ const id='ta_'+f.k; inp='<textarea id="'+id+'" name="'+f.k+'" '+attr+'>'+esc(val||'')+'</textarea>'+micBtn(id); }
   else if(f.t==='num') inp='<input name="'+f.k+'" inputmode="decimal" value="'+esc(val==null?'':val)+'" '+attr+'>';
+  else if(f.t==='url') inp='<input name="'+f.k+'" type="url" inputmode="url" placeholder="https://" value="'+esc(val||'')+'" autocomplete="off" '+attr+'>';
   else inp='<input name="'+f.k+'" value="'+esc(val||'')+'"'+(f.dl?' list="'+f.dl+'"':'')+' autocomplete="off" '+attr+'>';
   return '<label class="f">'+lab+inp+'</label>'; }
 
@@ -305,7 +313,7 @@ const BASIC=[
 
 function viewClub(){
   const c=clubById(ST.id); if(!c) return '<p>クラブが見つかりません。</p><button onclick="go(\'bag\')">戻る</button>';
-  let h='<div class="row" style="margin-bottom:8px"><button onclick="go(\'bag\')">← 一覧</button><span style="flex:1"></span><span class="xs muted">ID: '+esc(c.id)+'</span></div>';
+  let h='<div class="row" style="margin-bottom:8px">'+(c.status==='cand'?'<button onclick="go(\'cand\')">← 購入検討</button>':'<button onclick="go(\'bag\')">← 一覧</button>')+'<span style="flex:1"></span><span class="xs muted">ID: '+esc(c.id)+'</span></div>';
   // 名前
   h+='<div class="card"><label class="f"><span>名前 '+(c.nameAuto?'<span class="badge">自動（番手 メーカー シリーズ）</span>':'<span class="badge">手入力</span>')+'</span>'+
      '<input id="cname" value="'+esc(nameOf(c))+'" onchange="setName(this.value)"></label>'+
@@ -319,6 +327,15 @@ function viewClub(){
     arr.forEach((x,i)=>{ const note=x.note?'<div class="xs muted" style="white-space:pre-wrap">'+esc(x.note)+'</div>':'';
       h+='<div class="hist"><div class="d">'+esc(x.date||'日付なし')+(i===0?'<div class="cur">現在</div>':'')+'</div><div class="t">'+esc(sumOf(sec,x)||'')+note+'</div><button class="sm" onclick="editHist(\''+sec+'\',\''+x.id+'\')">編集</button></div>'; });
     h+='</div>'; });
+  // 購入検討（購入候補のとき、または検討の記録が残っているとき）
+  const cd=c.cand||{};
+  if(c.status==='cand'||Object.keys(cd).length){
+    const s=sumOf('cand',cd);
+    h+='<h2>購入検討<span class="sp"></span><button class="sm" onclick="editHist(\'cand\',null)">編集</button></h2><div class="card">'+
+      '<div class="hist"><div class="d">登録日<br>'+esc(cd.date||'')+'</div><div class="t">'+(s?esc(s):'<span class="muted">未入力</span>')+
+      (safeUrl(cd.url)?'<div class="sm"><a href="'+esc(safeUrl(cd.url))+'" target="_blank" rel="noopener noreferrer">販売ページを開く ↗</a></div>':'')+
+      (cd.note?'<div class="xs muted" style="white-space:pre-wrap">'+esc(cd.note)+'</div>':'')+'</div></div>'+
+      (c.status==='cand'?'<div class="row" style="margin-top:6px"><button class="pri sm" onclick="candBought(\''+c.id+'\')">購入した</button><span class="xs muted">購入の欄に店・価格を写し、状態をバッグか控えにします</span></div>':'')+'</div>'; }
   // 購入・売却
   h+='<h2>購入・売却</h2><div class="card">';
   ['buy','sell'].forEach(sec=>{ const x=c[sec]||{}; const s=sumOf(sec,x);
@@ -448,6 +465,40 @@ function viewFlow(){
 }
 function missHtml(m){ return m.length?'<div class="xs muted">実測が足りず図に入っていないクラブ: '+m.map(c=>esc(nameOf(c))).join('、')+'</div>':''; }
 
+/* ---------- 購入検討（v0.3.8） ----------
+   購入候補は状態 'cand' のクラブとして持ち、検討の情報は c.cand（登録日・店・試打日・URL・価格・新品／中古・ランク・メモ）に入れる。
+   「購入した」を押すと、c.cand は残したまま c.buy に店・価格などを写し、状態をバッグか控えにする */
+function safeUrl(u){ u=String(u||'').trim(); return /^https?:\/\//i.test(u)?u:''; }
+function candLine(c){ const x=c.cand||{}; const a=[x.price!=null?yen(x.price):'',x.shop||'',x.date?'登録 '+x.date:''].filter(Boolean);
+  return a.length?'<div class="ln">'+esc(a.join(' / '))+'</div>':''; }
+/* 今のバッグで同じ番手のクラブ（比べる相手）。番手の書き方の揺れは numKey でそろえる */
+function bagSameNum(c){ const k=numKey(c.num,c.kind); return k?liveClubs().filter(x=>x.status==='bag'&&x.id!==c.id&&numKey(x.num,x.kind)===k):[]; }
+async function addCand(){ const c=newClub(); c.status='cand'; c.cand={date:today()}; await saveClub(c); openClub(c.id); toast('購入候補を追加しました。番手・メーカー・シリーズと、店・価格などを入れてください'); }
+function viewCand(){
+  const L=liveClubs().filter(c=>c.status==='cand').sort((a,b)=>((b.cand||{}).date||'').localeCompare((a.cand||{}).date||'')||nameOf(a).localeCompare(nameOf(b)));
+  let h='<div class="row" style="margin:4px 0 6px"><span>購入候補 <b>'+L.length+'</b> 本</span><span style="flex:1"></span><button class="pri" onclick="addCand()">＋ 購入候補を追加</button></div>';
+  if(!L.length) return h+'<div class="card muted">購入候補はまだありません。「＋ 購入候補を追加」から登録してください。今あるクラブを候補にするときは、クラブを開いて状態を「購入候補」にしてください。</div>';
+  h+='<p class="xs muted" style="margin:0 0 8px">新しく登録した順です。飛距離画面の「入れ替え候補」にも出るので、階段に入れて試せます。</p>';
+  L.forEach(c=>{ const x=c.cand||{}, p=latest(c.play), u=safeUrl(x.url), same=bagSameNum(c);
+    h+='<div class="card"><div class="row"><a href="#" style="font-weight:600" onclick="openClub(\''+c.id+'\');return false">'+esc(nameOf(c))+'</a><span style="flex:1"></span><b>'+(x.price!=null?esc(yen(x.price)):'<span class="muted xs">価格未入力</span>')+'</b></div>'+
+      '<div class="xs muted">'+esc(['登録 '+(x.date||'—'),x.shop?'店 '+x.shop:'',x.tryDate?'試打 '+x.tryDate:'',x.cond||'',x.rank?'ランク'+x.rank:''].filter(Boolean).join(' / '))+'</div>'+
+      (p&&p.dist!=null?'<div class="sm">試打・想定の飛距離: '+esc(distTxt(p))+'</div>':'')+
+      (same.length?'<div class="xs">今のバッグの同じ番手: '+same.map(s=>{ const q=latest(s.play); return esc(nameOf(s))+(q&&q.dist!=null?'（'+esc(distTxt(q))+'）':''); }).join('、')+'</div>':'')+
+      (x.note?'<div class="xs muted" style="white-space:pre-wrap;margin-top:4px">'+esc(x.note)+'</div>':'')+
+      '<div class="row" style="margin-top:6px">'+(u?'<a class="badge" style="padding:6px 10px" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">販売ページ ↗</a>':'<span class="xs muted">URL未入力</span>')+
+      '<span style="flex:1"></span><button class="sm" onclick="openClub(\''+c.id+'\')">開く・直す</button><button class="sm pri" onclick="candBought(\''+c.id+'\')">購入した</button></div></div>'; });
+  const sum=L.reduce((a,c)=>a+((c.cand||{}).price||0),0), nP=L.filter(c=>(c.cand||{}).price!=null).length;
+  if(nP) h+='<div class="xs muted">価格が入っている '+nP+' 本の合計: '+esc(yen(sum))+'</div>';
+  return h; }
+function candBought(id){ const c=clubById(id); if(!c) return; const x=c.cand||{}, hasBuy=Object.keys(c.buy||{}).length>0;
+  openModal('<h3>購入した</h3><p class="sm"><b>'+esc(nameOf(c))+'</b> を購入済みにします。</p>'+
+    '<div class="sm">'+(hasBuy?'購入の欄はすでに入っているので、そのままにします。':'購入の欄に、購入日 '+esc(today())+'・店・新品／中古・ランク・価格を検討の情報から写します（あとで直せます）。')+'</div>'+
+    '<div class="xs muted" style="margin-top:4px">購入検討の記録は消さずに残します。</div>'+
+    '<div class="row" style="margin-top:10px"><button class="pri" onclick="candBoughtRun(\''+id+'\',\'bag\')">バッグに入れる</button><button onclick="candBoughtRun(\''+id+'\',\'spare\')">控えにする</button><button onclick="closeModal()">キャンセル</button></div>'); }
+async function candBoughtRun(id,st){ const c=clubById(id); if(!c) return; const x=c.cand||{};
+  if(!Object.keys(c.buy||{}).length) c.buy={date:today(),shop:x.shop||'',cond:x.cond||'',rank:x.rank||'',price:x.price!=null?x.price:null,note:''};
+  c.status=st; await saveClub(c); closeModal(); ST.lad=null; openClub(c.id); toast((st==='bag'?'バッグに入れました':'控えにしました')+'。購入の欄を確かめてください'); }
+
 /* ---------- 飛距離の階段（入れ替えの検討） ----------
    検討中の構成は ST.lad（クラブIDの配列）に持つだけで、保存しない。
    「この構成をバッグにする」を押したときだけ、確認のうえ状態（バッグ⇔控え）を書き換える。 */
@@ -461,7 +512,9 @@ function ladReset(){ ST.lad=null; render(); }
 function ladDiff(){ const ids=ladIds(), L=liveClubs();
   return { add:L.filter(c=>ids.includes(c.id)&&c.status!=='bag'), rm:L.filter(c=>c.status==='bag'&&!ids.includes(c.id)) }; }
 async function ladApply(){ const d=ladDiff(); if(!d.add.length&&!d.rm.length) return;
-  const msg='次のとおりバッグの中身を変えます。\n'+(d.add.length?'\nバッグに入れる:\n'+d.add.map(c=>'・'+nameOf(c)).join('\n'):'')+(d.rm.length?'\n控えに移す:\n'+d.rm.map(c=>'・'+nameOf(c)).join('\n'):'')+'\n\nよろしいですか？';
+  const cn=d.add.filter(c=>c.status==='cand'); d.add=d.add.filter(c=>c.status!=='cand');   // 購入候補は買うまでバッグにしない
+  if(cn.length&&!d.add.length&&!d.rm.length){ alert('購入候補は、購入するまでバッグに入れられません。\n購入検討の画面か、クラブの画面の「購入した」から入れてください。'); return; }
+  const msg='次のとおりバッグの中身を変えます。\n'+(cn.length?'\n（購入候補 '+cn.map(nameOf).join('、')+' は、購入するまで変えません）\n':'')+(d.add.length?'\nバッグに入れる:\n'+d.add.map(c=>'・'+nameOf(c)).join('\n'):'')+(d.rm.length?'\n控えに移す:\n'+d.rm.map(c=>'・'+nameOf(c)).join('\n'):'')+'\n\nよろしいですか？';
   if(!confirm(msg)) return;
   for(const c of d.add){ c.status='bag'; await saveClub(c); }
   for(const c of d.rm){ c.status='spare'; await saveClub(c); }
@@ -550,7 +603,7 @@ function viewLadder(){
   const cand=sortClubs(liveClubs().filter(c=>!ids.includes(c.id)&&c.status!=='sold'&&c.status!=='gone'));
   h+='<h2>入れ替え候補（'+cand.length+'）</h2>';
   h+=cand.length?'<div class="card">'+cand.map(c=>{ const v=ladDist(c);
-      return '<div class="row"><a href="#" onclick="openClub(\''+c.id+'\');return false">'+esc(nameOf(c))+'</a>'+(c.status==='bag'?'<span class="xs muted">今はバッグ</span>':'')+'<span style="flex:1"></span>'+ladSel(c)+'<button class="sm" onclick="ladToggle(\''+c.id+'\')">入れる</button></div>'; }).join('')+'</div>'
+      return '<div class="row"><a href="#" onclick="openClub(\''+c.id+'\');return false">'+esc(nameOf(c))+'</a>'+(c.status==='bag'?'<span class="xs muted">今はバッグ</span>':c.status==='cand'?'<span class="badge">購入候補</span>':'')+'<span style="flex:1"></span>'+ladSel(c)+'<button class="sm" onclick="ladToggle(\''+c.id+'\')">入れる</button></div>'; }).join('')+'</div>'
     :'<div class="card muted xs">控えのクラブがありません。</div>';
   return h; }
 
